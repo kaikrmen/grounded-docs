@@ -21,6 +21,9 @@ HAS_NUMBER = re.compile(
     r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|twelve)\b", re.IGNORECASE
 )
 
+# "2. Hold the button" reads better without its number once it leaves the list.
+LIST_MARK = re.compile(r"^(?:\d+[.)]|[-*+])\s+")
+
 
 class LocalProvider:
     name = "local"
@@ -46,7 +49,7 @@ class LocalProvider:
         threshold = scored[best[0]][0] * SECOND_SENTENCE_SHARE
         chosen = [sentence for sentence in best if scored[sentence][0] >= threshold]
         for sentence in sorted(chosen, key=lambda s: scored[s][1:]):
-            yield Text(sentence + " ")
+            yield Text(LIST_MARK.sub("", sentence) + " ")
             yield Citation(scored[sentence][1], sentence)
 
 
