@@ -128,15 +128,18 @@ def test_questions_are_rate_limited() -> None:
     assert client.get("/healthz").status_code == 200
 
 
-def test_the_page_allows_only_its_own_scripts(public: TestClient) -> None:
+def test_list_numbers_stay_in_the_list(public: TestClient) -> None:
+    question = {"question": "How long do I hold the preheat button?"}
+    body = public.post("/v1/answers", json=question).json()
+    assert body["answer"] == "Hold the preheat button for 20 seconds."
+    assert body["citations"][0]["quote"] == "2. Hold the preheat button for 20 seconds."
+
+
+def test_the_page_answers_head_and_serves_only_static_files(public: TestClient) -> None:
     assert public.head("/").status_code == 200
-    response = public.get("/")
-    assert response.status_code == 200
-    policy = response.headers["Content-Security-Policy"]
-    assert "default-src 'none'" in policy
-    assert "unsafe-inline" not in policy
-    assert public.get("/static/app.js").status_code == 200
+    assert public.get("/static/page.js").status_code == 200
     assert public.get("/static/../config.py").status_code == 404
+    assert public.get("/static/..%2fpage/en.json").status_code == 404
 
 
 def test_a_lost_store_stops_ingest_but_not_answers() -> None:

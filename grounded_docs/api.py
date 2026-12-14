@@ -5,8 +5,8 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -16,10 +16,12 @@ from grounded_docs.answering import CitationEvent, DoneEvent, Status, TextEvent,
 from grounded_docs.config import Settings
 from grounded_docs.documents import MAX_UPLOAD_BYTES, Document, UnsupportedDocumentError, parse
 from grounded_docs.library import Library, LibraryFullError, StoreUnavailableError
+from grounded_docs.page import choose_language, render_pages, render_sitemap
 from grounded_docs.protection import RateLimiter, SecurityHeaders, bearer_matches, client_key
 from grounded_docs.providers.base import AnswerProvider
 
 STATIC = Path(__file__).parent / "static"
+YEAR = 365 * 24 * 3600
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,79}")
 KINDS = {"text/markdown": "md", "text/plain": "txt", "application/pdf": "pdf"}
 
@@ -67,9 +69,32 @@ def create_api(settings: Settings, library: Library, provider: AnswerProvider) -
     limited = Depends(limit_rate)
     ingest_only = [limited, Depends(require_ingest_key)]
 
+    pages = render_pages(settings.origin)
+
     @api.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
-    def page() -> FileResponse:
-        return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+    def page(
+        lang: str | None = None, remembered: Annotated[str | None, Cookie(alias="lang")] = None
+    ) -> HTMLResponse:
+        language = choose_language(lang, remembered)
+        response = HTMLResponse(pages[language])
+        response.headers["Cache-Control"] = "no-cache"
+        response.headers["Content-Language"] = language
+        response.headers["Vary"] = "Cookie"
+        if lang == language:
+            response.set_cookie(
+                "lang", language, max_age=YEAR, samesite="lax", secure=settings.vercel
+            )
+        return response
+
+    @api.get("/robots.txt", include_in_schema=False)
+    def robots() -> PlainTextResponse:
+        return PlainTextResponse(
+            f"User-agent: *\nDisallow: /v1/\n\nSitemap: {settings.origin}/sitemap.xml\n"
+        )
+
+    @api.get("/sitemap.xml", include_in_schema=False)
+    def sitemap() -> Response:
+        return Response(render_sitemap(settings.origin), media_type="application/xml")
 
     @api.get("/healthz")
     def health() -> dict[str, str]:

@@ -13,6 +13,10 @@ class Settings(BaseSettings):
 
     # Set by the platform. Instances there are short-lived and share nothing.
     vercel: bool = False
+    vercel_project_production_url: str = ""
+
+    # Used for links that have to be absolute, such as the canonical one.
+    public_url: str = ""
 
     anthropic_api_key: SecretStr | None = None
     anthropic_model: str = "claude-opus-5-5"
@@ -22,6 +26,14 @@ class Settings(BaseSettings):
     database_url: SecretStr | None = None
 
     requests_per_minute: int = Field(default=20, ge=1, le=1000)
+
+    @property
+    def origin(self) -> str:
+        if self.public_url:
+            return self.public_url.rstrip("/")
+        if self.vercel_project_production_url:
+            return f"https://{self.vercel_project_production_url}"
+        return "http://localhost:8000"
 
     @model_validator(mode="after")
     def refuse_unsafe_setups(self) -> Self:
