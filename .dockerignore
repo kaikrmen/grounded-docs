@@ -1,0 +1,6 @@
+*
+!pyproject.toml
+!uv.lock
+!grounded_docs
+!corpus
+**/__pycache__
