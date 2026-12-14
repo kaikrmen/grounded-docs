@@ -2,7 +2,7 @@
 
 Question answering over documents. Every answer quotes the passage it comes from, and a question that the documents do not cover is refused instead of guessed.
 
-**Live demo:** LIVE_URL
+**Live demo:** https://grounded-docs-demo.vercel.app
 
 This is a personal portfolio project. The handbook in the demo describes an invented research station and was written for it.
 
