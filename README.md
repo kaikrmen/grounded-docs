@@ -6,7 +6,54 @@ Question answering over documents. Every answer quotes the passage it comes from
 
 This is a personal portfolio project. The handbook in the demo describes an invented research station and was written for it.
 
-![A question, the answer with its reference, and the source passage with the quote highlighted](docs/page.png)
+![A linocut island with a harbour, a kitchen and a radio mast, and the question field in front of it](docs/page.png)
+
+[Leer en español](#en-español)
+
+## In one minute
+
+**What it is.** You ask a question about some documents. It finds the passage that answers it, shows you the passage, and takes you to the place on the island that it talks about. If the documents do not have the answer, it says so and fog rolls in.
+
+**What it is good for.**
+
+- A support team that answers from a manual, and has to prove where each answer comes from.
+- New colleagues who ask the staff handbook instead of interrupting someone, and can trust a "the handbook does not say".
+- Safety or legal documents, where a confident wrong answer is worse than none.
+
+**Try it.** Open the [live demo](https://grounded-docs-demo.vercel.app).
+
+1. Ask "Is the tap water safe to drink?" and look at the underlined words in the passage.
+2. Ask "Can I bring my dog on the boat?" to see it refuse.
+3. Scroll down, pick a book, and fly to that chapter. The flags in the corner change the language.
+
+**Run it and ask your first question.** You need [uv](https://docs.astral.sh/uv/), which installs Python 3.13 if it is missing. No key and no database are needed.
+
+```bash
+git clone https://github.com/kaikrmen/grounded-docs && cd grounded-docs
+uv sync
+uv run uvicorn grounded_docs.main:app
+```
+
+The island is now at http://localhost:8000. From another terminal:
+
+```bash
+curl localhost:8000/v1/answers -H 'Content-Type: application/json' \
+  -d '{"question": "How long does a radio battery last?"}'
+```
+
+You get the answer, the quoted sentence and the passage it comes from.
+
+**Ask your own document.** Start it again with a key of your choice, then upload a file and ask:
+
+```bash
+export INGEST_ENABLED=true INGEST_API_KEY=$(openssl rand -hex 24)
+uv run uvicorn grounded_docs.main:app &
+curl -X PUT localhost:8000/v1/documents/my-notes \
+  -H "Authorization: Bearer $INGEST_API_KEY" \
+  -H 'Content-Type: text/markdown' --data-binary @my-notes.md
+```
+
+The settings in `.env.example` are environment variables. To use a file, start with `uv run --env-file .env uvicorn grounded_docs.main:app`.
 
 ## The problem
 
@@ -14,21 +61,10 @@ A chatbot over company documents is easy to build and hard to trust. It answers 
 
 This project is about those two points:
 
-- **Sources.** An answer without a citation is not shown as an answer. The page highlights the quoted words inside the passage.
+- **Sources.** An answer without a citation is not shown as an answer. The page underlines the quoted words inside the passage.
 - **Refusals.** The service measures how much of the question its best passage covers. If that is too little, it says so.
 
 It also has to run in public without a bill. By default it uses no language model: a local provider quotes the best sentences. With an Anthropic key, Claude writes the answers with the same retrieval and the same citation format.
-
-## Quick start
-
-You need [uv](https://docs.astral.sh/uv/). It installs Python 3.13 if it is missing.
-
-```bash
-uv sync
-uv run uvicorn grounded_docs.main:app
-```
-
-Open http://localhost:8000. No key and no database are needed. The settings in `.env.example` are environment variables; to use a file, start with `uv run --env-file .env uvicorn grounded_docs.main:app`.
 
 ## Architecture
 
@@ -64,6 +100,7 @@ flowchart LR
 | `providers/` | The provider interface, the local provider and Claude |
 | `library.py`, `postgres.py` | Which documents exist, and when to rebuild the index |
 | `protection.py` | Rate limit, key check, response headers |
+| `page/`, `static/` | The page in two languages, its drawing, styles and script |
 | `api.py`, `main.py` | Routes, and the choice of parts from the settings |
 
 ## Evaluation
@@ -102,12 +139,15 @@ Smaller ones:
 - **Typing mistakes are repaired** only when an unknown word is nearly identical to a known one. "genertor" becomes "generator".
 - **The stream can end with a refusal.** Text arrives while it is written, so the final event holds the verdict, and the page replaces the text if the verdict is not "answered".
 
+- **The page is one HTML file drawn in SVG.** There is no framework and no build step. The texts of both languages are in `page/en.json` and `page/es.json`, and a test fails if one of them lacks a text. The first visit is always in English; a choice is kept in a cookie.
+- **The handbook stays in English.** The Spanish page says so. A Spanish handbook would need its own stemmer, stop words and evaluation, and an untested one would break the promise of this project.
+
 ## Security
 
 | Risk | What the service does |
 | --- | --- |
 | Instructions hidden in a document | Claude receives passages as document blocks, apart from the instructions, and is told that they are material to quote. It has no tools, so the worst result is a wrong text. The local provider cannot follow instructions at all |
-| HTML or scripts in a document | The page only inserts text, never HTML, and its content policy allows no inline or foreign scripts |
+| HTML or scripts in a document | The page only inserts text, never HTML, and its content policy allows no inline or foreign scripts, styles or fonts |
 | Strangers adding documents | Ingest is off by default. It needs a key of at least 32 characters, compared in constant time |
 | Unsafe setup | Ingest without a key, or on Vercel without a database, stops the start |
 | Large or damaged files | 2 MiB per upload, counted while reading. Markdown, text and PDF only, 200 pages, 400,000 characters. The content has to match the type |
@@ -157,6 +197,7 @@ Nothing is required for the demo.
 | `INGEST_API_KEY` | Required with ingest, at least 32 characters |
 | `DATABASE_URL` | PostgreSQL for ingested documents, required for ingest on Vercel. A transaction-mode pooler works |
 | `REQUESTS_PER_MINUTE` | Per client and instance, default 20 |
+| `PUBLIC_URL` | Address for canonical and sharing links. Vercel provides its own |
 
 ## Deploy
 
@@ -180,12 +221,45 @@ CI also runs the evaluation, `pip-audit`, and a container that has to answer a q
 ## Limitations
 
 - The local provider matches words. Synonyms and questions that need two facts combined are its weak spot.
-- English only: the stop words and the stemmer know no other language.
+- Documents and questions in English only: the stop words and the stemmer know no other language. The page itself also speaks Spanish.
 - All documents are public to everyone who can ask. There are no users or permissions.
 - PDF support covers text. Scanned pages would need text recognition, and tables lose their layout.
 - The rate limit is per instance, as explained above.
 - The library holds up to 2,000 chunks, around 200,000 words.
 
+## En español
+
+**Qué es.** Haces una pregunta sobre unos documentos. El servicio busca el pasaje que la responde, te lo enseña y te lleva al lugar de la isla del que habla. Si los documentos no traen la respuesta, lo dice y entra la niebla.
+
+**Para qué sirve.**
+
+- Un equipo de soporte que responde con un manual y tiene que demostrar de dónde sale cada respuesta.
+- Gente nueva que consulta el manual de la empresa sin interrumpir a nadie, y que puede confiar en un "el manual no lo dice".
+- Documentos legales o de seguridad, donde una respuesta equivocada y muy segura es peor que ninguna.
+
+**Pruébalo en un minuto.** Abre la [demo en español](https://grounded-docs-demo.vercel.app/?lang=es). El manual está en inglés, así que las preguntas también van en inglés.
+
+1. Pregunta "Is the tap water safe to drink?" y fíjate en las palabras subrayadas del pasaje.
+2. Pregunta "Can I bring my dog on the boat?" para ver cómo se niega a inventar.
+3. Baja, elige un libro y vuela a ese capítulo.
+
+**Córrelo en tu computadora.** Necesitas [uv](https://docs.astral.sh/uv/), que instala Python 3.13 si te falta. No hace falta ninguna clave ni base de datos.
+
+```bash
+git clone https://github.com/kaikrmen/grounded-docs && cd grounded-docs
+uv sync
+uv run uvicorn grounded_docs.main:app
+```
+
+La isla queda en http://localhost:8000. Desde otra terminal, tu primera pregunta:
+
+```bash
+curl localhost:8000/v1/answers -H 'Content-Type: application/json' \
+  -d '{"question": "How long does a radio battery last?"}'
+```
+
+Recibes la respuesta, la frase citada y el pasaje completo. El resto de este documento, en inglés, explica la arquitectura, las decisiones, la evaluación y la seguridad.
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The typefaces [Londrina Solid](grounded_docs/static/londrina-OFL.txt) and [Averia Sans Libre](grounded_docs/static/averia-OFL.txt) are under the SIL Open Font License.
