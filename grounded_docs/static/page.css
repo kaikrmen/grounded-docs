@@ -45,10 +45,10 @@ a:hover { text-decoration-thickness: 4px; }
 .quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sleep { font: 34px var(--cut); fill: var(--ink); opacity: 0; }
 
-/* Two signal flags: Echo for English, Sierra for Spanish */
-.flags { position: absolute; z-index: 3; top: 1.3rem; right: clamp(1.25rem, 4.5vw, 5rem); display: flex; gap: 1.6rem; font-weight: 700; }
+/* Two signal flags: Echo for English, Sierra for Spanish. The paper keeps them readable when the mast passes behind */
+.flags { position: absolute; z-index: 3; top: 1.3rem; right: clamp(1.25rem, 4.5vw, 5rem); display: flex; gap: 1.6rem; padding: 0.2rem 1rem; background: var(--milk); box-shadow: 0.35rem 0.35rem 0 var(--ink); font-weight: 700; }
 .flags a { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; text-decoration: none; }
-.flags svg { width: 1.9rem; transition: transform 240ms ease-out; }
+.flags svg { width: 1.9rem; outline: 2px solid var(--ink); transition: transform 240ms ease-out; }
 .flags a:hover svg { transform: translateY(-3px) rotate(-5deg); }
 .flags [aria-current] { text-decoration: underline 4px var(--ink); text-underline-offset: 0.3em; }
 .hoist { transition: transform 620ms cubic-bezier(0.45, 0, 0.6, 1); }
@@ -201,7 +201,7 @@ footer p:last-child { max-width: 30rem; }
   :root:lang(es) { --title: min(22.5vw, 16svh); }
   .wide { display: none; }
   .slim { display: inline; }
-  .flags { top: 0.4rem; right: 1.25rem; left: 1.25rem; justify-content: space-between; font-size: 1.06rem; }
+  .flags { top: 0.4rem; right: 1.25rem; left: 1.25rem; justify-content: space-between; padding: 0; background: none; box-shadow: none; font-size: 1.06rem; }
   h1 { top: 3.4rem; }
   .talk { width: auto; padding-top: calc(var(--title) * 1.76 + 3.4rem); padding-right: 1.25rem; }
   .lead { font-size: 1.06rem; line-height: 1.35; }
